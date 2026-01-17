@@ -6,7 +6,7 @@ puzzle = Puzzle(year=2023, day=19)
 inp = puzzle.input_data
 
 
-type WorkflowRule = tuple[str, str, int, str] | tuple[str]
+type WorkflowRule = tuple[str, str, int, str] | str
 type Workflows = dict[str, list[WorkflowRule]]
 
 
@@ -25,13 +25,15 @@ def get_workflows(inp: str) -> Workflows:
                 rest, after_rule = rule.split(":")
                 rules.append((rest[0], rest[1], int(rest[2:]), after_rule))
             else:
-                rules.append((rule,))
+                rules.append(rule)
         workflows[wf_name] = rules
 
     return workflows
 
 
-def get_num_valid_ranges(workflows, wf_name, ranges):
+def get_num_valid_ranges(
+    workflows: Workflows, wf_name: str, ranges: dict[str, tuple[int, int]]
+):
     if wf_name == "A":
         return prod([(r[1] - r[0] + 1) for r in ranges.values()])
     elif wf_name == "R":
@@ -40,7 +42,7 @@ def get_num_valid_ranges(workflows, wf_name, ranges):
     out = 0
     wf = workflows[wf_name]
     for rule in wf:
-        if len(rule) == 4:
+        if type(rule) is tuple:
             rule_category, rule_comparator, rule_threshold, rule_next_rule = rule
             if rule_comparator == "<":
                 accepted_range = (ranges[rule_category][0], rule_threshold - 1)
@@ -60,8 +62,8 @@ def get_num_valid_ranges(workflows, wf_name, ranges):
                 k: (non_accepted_range if k == rule_category else v)
                 for k, v in ranges.items()
             }
-        else:
-            out += get_num_valid_ranges(workflows, rule[0], ranges)
+        if type(rule) is str:
+            out += get_num_valid_ranges(workflows, rule, ranges)
 
     return out
 
