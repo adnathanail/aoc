@@ -1,6 +1,10 @@
+from collections import deque
 from typing import Literal, TypedDict
 
+import networkx as nx
+import numpy as np
 from aocd.models import Puzzle
+from networkx.drawing.nx_pydot import write_dot
 
 puzzle = Puzzle(year=2023, day=20)
 inp = puzzle.input_data
@@ -73,13 +77,21 @@ class RXGotTheMessage(Exception):
     pass
 
 
-def press_button(modules: Modules, states, pulses: list[tuple[str, str, bool]]):
+def press_button(
+    modules: Modules, states, pulses, initial_pulses: list[tuple[str, str, bool]]
+):
     num_low = 0
     num_high = 0
 
-    while pulses:
+    for i in range(len(initial_pulses)):
+        pulses[i] = initial_pulses[i]
+    pulses_left = 0
+    pulses_right = len(initial_pulses)
+
+    while pulses_left != pulses_right:
         # Get next pulse
-        pulse_from, pulse_to, pulse_high = pulses.pop(0)
+        pulse_from, pulse_to, pulse_high = pulses[pulses_left]
+        pulses_left += 1
         # print(pulse_from, pulse_to, pulse_high)
 
         if pulse_high:
@@ -99,13 +111,15 @@ def press_button(modules: Modules, states, pulses: list[tuple[str, str, bool]]):
             if not pulse_high:
                 states[pulse_to] = not states[pulse_to]
                 for dest in pulse_module["dests"]:
-                    pulses.append((pulse_to, dest, states[pulse_to]))
+                    pulses[pulses_right] = (pulse_to, dest, states[pulse_to])
+                    pulses_right += 1
         # Conjunction pulse
         elif pulse_module["type"] == "conjunction":
             states[pulse_to][pulse_from] = pulse_high
             all_high = all(states[pulse_to].values())
             for dest in pulse_module["dests"]:
-                pulses.append((pulse_to, dest, not all_high))
+                pulses[pulses_right] = (pulse_to, dest, not all_high)
+                pulses_right += 1
         # Untyped pulse
         else:
             raise Exception(f"Invalid module type '{pulse_module['type']}'")
@@ -114,29 +128,183 @@ def press_button(modules: Modules, states, pulses: list[tuple[str, str, bool]]):
     return num_low, num_high
 
 
-def main():
+def test_states():
     modules, bc_dests = parse_modules(inp)
     states = get_initial_states(modules)
-
-    total_low = 0
-    total_high = 0
+    pulses = np.empty(1000, dtype=tuple)
+    totl, toth = 0, 0
     for i in range(1000):
-        low, high = press_button(
-            modules, states, [("broadcaster", dest, False) for dest in bc_dests]
+        l, h = press_button(
+            modules, states, pulses, [("broadcaster", dest, False) for dest in bc_dests]
         )
-        low += 1  # Button press
-        total_low += low
-        total_high += high
+        # print(l, h)
+        l += 1
+        totl += l
+        toth += h
+    print(totl * toth)
+    assert states == {
+        "kl": {"ff": True},
+        "vd": True,
+        "dx": True,
+        "jj": True,
+        "ld": False,
+        "bn": True,
+        "mv": True,
+        "mx": False,
+        "qm": True,
+        "zd": False,
+        "tq": True,
+        "vm": {"th": True},
+        "qr": True,
+        "bv": False,
+        "rf": False,
+        "rk": True,
+        "tj": {
+            "qm": True,
+            "rf": False,
+            "dg": True,
+            "lp": False,
+            "lq": False,
+            "js": False,
+            "kc": True,
+        },
+        "dg": True,
+        "xt": True,
+        "fq": False,
+        "gz": True,
+        "rl": False,
+        "rc": True,
+        "km": True,
+        "gv": False,
+        "lr": False,
+        "lg": True,
+        "jh": False,
+        "rs": False,
+        "bt": True,
+        "mf": False,
+        "xf": True,
+        "tp": False,
+        "ch": False,
+        "xp": True,
+        "xh": True,
+        "fz": True,
+        "zp": True,
+        "kv": {"hb": True},
+        "ll": {"kl": False, "vm": False, "kv": False, "vb": False},
+        "zz": False,
+        "lp": False,
+        "vb": {"tj": True},
+        "th": {
+            "jj": True,
+            "bv": False,
+            "rk": True,
+            "xt": True,
+            "rc": True,
+            "jh": False,
+            "mf": False,
+            "st": False,
+            "fn": False,
+        },
+        "sq": True,
+        "st": False,
+        "fx": False,
+        "fj": False,
+        "lq": False,
+        "fn": False,
+        "ct": False,
+        "ff": {
+            "vd": True,
+            "ld": False,
+            "bn": True,
+            "fq": False,
+            "rs": False,
+            "zz": False,
+            "sq": True,
+            "mb": True,
+        },
+        "js": False,
+        "mb": True,
+        "hb": {
+            "dx": True,
+            "mv": True,
+            "rl": False,
+            "km": True,
+            "tp": False,
+            "ch": False,
+            "xp": True,
+            "fz": True,
+            "fx": False,
+        },
+        "kc": True,
+        "sv": False,
+    }
 
-    print(total_low, total_high)
-    print(total_low * total_high)
 
-    # for mod in modules:
-    #     print(mod, modules[mod])
+# def main():
+#     modules, bc_dests = parse_modules(inp)
+#     states = get_initial_states(modules)
 
-    # print(bc_dests)
-    # print(get_initial_states(modules))
+#     curr = False
+#     prev_i = 0
+#     for i in range(10000000):
+#         press_button(
+#             modules, states, [("broadcaster", dest, False) for dest in bc_dests]
+#         )
+#         # qm, rf, dg, lp, lq, js, kc
+#         # if states["tj"]["qm"] != curr:
+#         #     curr = states["tj"]["kc"]
+#         #     print(prev_i, i, i - prev_i, curr)
+#         #     prev_i = i
+#         if not states["vb"]["tj"]:
+#             print(i)
+#         # if True in states["tj"].values():
+#         #     print(i, states["tj"])
+#         # print(states["lq"])
+
+#     # print(total_low, total_high)
+#     # print(total_low * total_high)
+
+#     # for mod in modules:
+#     #     print(mod, modules[mod])
+
+#     # print(bc_dests)
+#     # print(get_initial_states(modules))
 
 
 if __name__ == "__main__":
-    main()
+    # main()
+
+    test_states()
+
+    # modules, bc_dests = parse_modules(inp)
+    # G = nx.DiGraph()
+    # for dest in bc_dests:
+    #     G.add_edge(
+    #         "broadcaster",
+    #         (
+    #             ""
+    #             if dest not in modules
+    #             else "&"
+    #             if modules[dest]["type"] == "conjunction"
+    #             else "%"
+    #         ) + dest,
+    #     )
+    # for mod in modules:
+    #     for dest in modules[mod]["dests"]:
+    #         G.add_edge(
+    #             (
+    #                 ""
+    #                 if mod not in modules
+    #                 else "&"
+    #                 if modules[mod]["type"] == "conjunction"
+    #                 else "%"
+    #             ) + mod,
+    #             (
+    #                 ""
+    #                 if dest not in modules
+    #                 else "&"
+    #                 if modules[dest]["type"] == "conjunction"
+    #                 else "%"
+    #             ) + dest,
+    #         )
+    # write_dot(G, "path.dot")
