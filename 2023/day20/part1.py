@@ -1,16 +1,30 @@
+from typing import Literal, TypedDict
+
 from aocd.models import Puzzle
 
 puzzle = Puzzle(year=2023, day=20)
+inp = puzzle.input_data
 
 
-def parse_modules(module_str):
-    out = {}
+class Module(TypedDict):
+    type: Literal["flipflop", "conjunction"]
+    dests: tuple[str, ...]
+
+
+type Modules = dict[str, Module]
+
+
+def parse_modules(module_str: str) -> tuple[Modules, tuple[str, ...]]:
+    out: Modules = {}
+
+    broadcaster_dests: tuple[str, ...] | None = None
 
     for row in module_str.split("\n"):
         module_details, destinations_str = row.split(" -> ")
+        destinations = tuple(destinations_str.split(", "))
         if module_details == "broadcaster":
-            module_type = "broadcaster"
-            module_name = "broadcaster"
+            broadcaster_dests = destinations
+            continue
         elif module_details[0] == "%":
             module_type = "flipflop"
             module_name = module_details[1:]
@@ -18,112 +32,83 @@ def parse_modules(module_str):
             module_type = "conjunction"
             module_name = module_details[1:]
         else:
-            module_type = "none"
-            module_name = module_details
-        destinations = destinations_str.split(", ")
-        if module_type == "none":
-            assert len(destinations) == 1
+            raise Exception(f"Invalid module '{module_details}'")
         out[module_name] = {"type": module_type, "dests": destinations}
 
-    # Deal with modules that are only mentioned as a destination
-    modules_to_add = []
-    for m in out:
-        for d in out[m]["dests"]:
-            if d not in out:
-                modules_to_add.append(d)
+    if broadcaster_dests is None:
+        raise Exception("Couldn't find broadcaster")
 
-    for m in modules_to_add:
-        out[m] = {"type": "none", "dests": []}
+    return out, broadcaster_dests
 
-    # Set initial states of modules (done separately, because we don't know what states a conjunction might need until all modules are loaded)
-    for m in out:
-        if out[m]["type"] == "flipflop":
-            out[m]["state"] = "low"
-        elif out[m]["type"] == "conjunction":
-            states = {}
-            for m2 in out:
-                if m in out[m2]["dests"]:
-                    states[m2] = "low"
-            out[m]["states"] = states
-        elif out[m]["type"] == "none":
-            out[m]["state"] = ""
 
+def get_initial_states(modules: Modules):
+    out = {}
+    for mod_name, mod in modules.items():
+        if mod["type"] == "flipflop":
+            out[mod_name] = False
+        elif mod["type"] == "conjunction":
+            out[mod_name] = {
+                origin: False
+                for origin in modules
+                if mod_name in modules[origin]["dests"]
+            }
+        else:
+            raise Exception(f"Invalid module type '{mod['type']}'")
     return out
 
 
-class RXGotTheMessage(Exception):
-    pass
-
-
-def press_button(ms, ps):
+def press_button(modules: Modules, states, pulses: list[tuple[str, str, bool]]):
     num_low = 0
     num_high = 0
 
-    while ps:
+    while pulses:
         # Get next pulse
-        pulse = ps.pop(0)
-        if pulse["dest"] == "rx" and pulse["signal"] == "low":
-            raise RXGotTheMessage()
-        if pulse["signal"] == "low":
-            num_low += 1
-        else:
-            num_high += 1
-        # print(f"{pulse['origin']} -{pulse['signal']}-> {pulse['dest']}")
-        pulse_module = ms[pulse["dest"]]
+        pulse_from, pulse_to, pulse_high = pulses.pop(0)
 
-        # Broadcast pulse
-        if pulse_module["type"] == "broadcaster":
-            for dest in pulse_module["dests"]:
-                ps.append(
-                    {"origin": pulse["dest"], "dest": dest, "signal": pulse["signal"]}
-                )
+        if pulse_high:
+            num_high += 1
+        else:
+            num_low += 1
+
+        if pulse_to not in modules:
+            continue
+        pulse_module = modules[pulse_to]
+
         # Flip-flop pulse
-        elif pulse_module["type"] == "flipflop":
-            if pulse["signal"] == "low":
-                pulse_module["state"] = (
-                    "low" if pulse_module["state"] == "high" else "high"
-                )
+        if pulse_module["type"] == "flipflop":
+            if not pulse_high:
+                states[pulse_to] = not states[pulse_to]
                 for dest in pulse_module["dests"]:
-                    ps.append(
-                        {
-                            "origin": pulse["dest"],
-                            "dest": dest,
-                            "signal": pulse_module["state"],
-                        }
-                    )
+                    pulses.append((pulse_to, dest, states[pulse_to]))
         # Conjunction pulse
         elif pulse_module["type"] == "conjunction":
-            pulse_module["states"][pulse["origin"]] = pulse["signal"]
-            all_high = True
-            for state in pulse_module["states"]:
-                if pulse_module["states"][state] == "low":
-                    all_high = False
-                    break
+            states[pulse_to][pulse_from] = pulse_high
+            all_high = all(states[pulse_to].values())
             for dest in pulse_module["dests"]:
-                ps.append(
-                    {
-                        "origin": pulse["dest"],
-                        "dest": dest,
-                        "signal": "low" if all_high else "high",
-                    }
-                )
+                pulses.append((pulse_to, dest, not all_high))
         # Untyped pulse
         else:
-            pulse_module["state"] = pulse["signal"]
+            raise Exception(f"Invalid module type '{pulse_module['type']}'")
 
     return num_low, num_high
 
 
-modules = parse_modules(puzzle.input_data)
+def main():
+    modules, bc_dests = parse_modules(inp)
+    states = get_initial_states(modules)
 
-total_low = 0
-total_high = 0
+    total_low = 0
+    total_high = 0
+    for i in range(1000):
+        low, high = press_button(
+            modules, states, [("broadcaster", dest, False) for dest in bc_dests]
+        )
+        low += 1  # Button press
+        total_low += low
+        total_high += high
 
-for i in range(1000):
-    l, h = press_button(
-        modules, [{"origin": "button", "dest": "broadcaster", "signal": "low"}]
-    )
-    total_low += l
-    total_high += h
+    print(total_low * total_high)
 
-print(total_low * total_high)
+
+if __name__ == "__main__":
+    main()
