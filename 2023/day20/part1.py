@@ -1,5 +1,4 @@
 from aocd.models import Puzzle
-import re
 
 puzzle = Puzzle(year=2023, day=20)
 
@@ -75,13 +74,23 @@ def press_button(ms, ps):
         # Broadcast pulse
         if pulse_module["type"] == "broadcaster":
             for dest in pulse_module["dests"]:
-                ps.append({"origin": pulse["dest"], "dest": dest, "signal": pulse["signal"]})
+                ps.append(
+                    {"origin": pulse["dest"], "dest": dest, "signal": pulse["signal"]}
+                )
         # Flip-flop pulse
         elif pulse_module["type"] == "flipflop":
             if pulse["signal"] == "low":
-                pulse_module["state"] = "low" if pulse_module["state"] == "high" else "high"
+                pulse_module["state"] = (
+                    "low" if pulse_module["state"] == "high" else "high"
+                )
                 for dest in pulse_module["dests"]:
-                    ps.append({"origin": pulse["dest"], "dest": dest, "signal": pulse_module["state"]})
+                    ps.append(
+                        {
+                            "origin": pulse["dest"],
+                            "dest": dest,
+                            "signal": pulse_module["state"],
+                        }
+                    )
         # Conjunction pulse
         elif pulse_module["type"] == "conjunction":
             pulse_module["states"][pulse["origin"]] = pulse["signal"]
@@ -91,7 +100,13 @@ def press_button(ms, ps):
                     all_high = False
                     break
             for dest in pulse_module["dests"]:
-                ps.append({"origin": pulse["dest"], "dest": dest, "signal": "low" if all_high else "high"})
+                ps.append(
+                    {
+                        "origin": pulse["dest"],
+                        "dest": dest,
+                        "signal": "low" if all_high else "high",
+                    }
+                )
         # Untyped pulse
         else:
             pulse_module["state"] = pulse["signal"]
@@ -101,22 +116,14 @@ def press_button(ms, ps):
 
 modules = parse_modules(puzzle.input_data)
 
-i = 0
-while True:
-    i += 1
-    try:
-        press_button(modules, [{"origin": "button", "dest": "broadcaster", "signal": "low"}])
-    except RXGotTheMessage:
-        break
+total_low = 0
+total_high = 0
 
-print(i)
+for i in range(1000):
+    l, h = press_button(
+        modules, [{"origin": "button", "dest": "broadcaster", "signal": "low"}]
+    )
+    total_low += l
+    total_high += h
 
-# total_low = 0
-# total_high = 0
-
-# for i in range(1000):
-#     l, h = press_button(modules, [{"origin": "button", "dest": "broadcaster", "signal": "low"}])
-#     total_low += l
-#     total_high += h
-
-# print(total_low * total_high)
+print(total_low * total_high)
