@@ -1,7 +1,9 @@
-from aocd.models import Puzzle
 import re
 
+from aocd.models import Puzzle
+
 puzzle = Puzzle(year=2023, day=19)
+inp = puzzle.input_data
 
 
 def get_workflows_and_parts(inp):
@@ -22,11 +24,9 @@ def get_workflows_and_parts(inp):
                 rules.append((rule,))
         workflows[wf_name] = rules
 
-    # print(workflows)
-
     parts = []
     for part in parts_str.split("\n"):
-        x, m, a, s = re.match("\{x=(\d+).*,m=(\d+),a=(\d+),s=(\d+)\}", part).groups()
+        x, m, a, s = re.match(r"x=(\d+).*,m=(\d+),a=(\d+),s=(\d+)", part[1:-1]).groups()
         parts.append({"x": int(x), "m": int(m), "a": int(a), "s": int(s)})
 
     return workflows, parts
@@ -35,23 +35,17 @@ def get_workflows_and_parts(inp):
 def check_part(part, workflows):
     wf_name = "in"
     while True:
-        # print("\t", wf_name)
         if wf_name in ["A", "R"]:
             return True if wf_name == "A" else False
         wf = workflows[wf_name]
         for rule in wf:
-            # print("\t\t", rule)
             if len(rule) == 4:
                 matches1 = rule[1] == "<" and part[rule[0]] < rule[2]
                 matches2 = rule[1] == ">" and part[rule[0]] > rule[2]
                 if matches1 or matches2:
-                    # print("\t\t\t", "Matches")
                     wf_name = rule[3]
                     break
-                # else:
-                # print("\t\t\t", "Doesn't match")
             else:
-                # print("\t\t\t", rule[0])
                 wf_name = rule[0]
                 break
 
@@ -60,7 +54,7 @@ def score_part(part):
     return part["x"] + part["m"] + part["a"] + part["s"]
 
 
-wfs, ps = get_workflows_and_parts(puzzle.input_data)
+wfs, ps = get_workflows_and_parts(inp)
 
 tot = 0
 
