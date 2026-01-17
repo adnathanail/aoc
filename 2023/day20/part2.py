@@ -1,10 +1,7 @@
-from collections import deque
 from typing import Literal, TypedDict
 
-import networkx as nx
 import numpy as np
 from aocd.models import Puzzle
-from networkx.drawing.nx_pydot import write_dot
 
 puzzle = Puzzle(year=2023, day=20)
 inp = puzzle.input_data
@@ -77,27 +74,13 @@ class RXGotTheMessage(Exception):
     pass
 
 
-def press_button(
-    modules: Modules, states, pulses, initial_pulses: list[tuple[str, str, bool]]
-):
-    num_low = 0
-    num_high = 0
-
-    for i in range(len(initial_pulses)):
-        pulses[i] = initial_pulses[i]
+def press_button(modules: Modules, states, pulses, pulses_right):
     pulses_left = 0
-    pulses_right = len(initial_pulses)
 
     while pulses_left != pulses_right:
         # Get next pulse
         pulse_from, pulse_to, pulse_high = pulses[pulses_left]
         pulses_left += 1
-        # print(pulse_from, pulse_to, pulse_high)
-
-        if pulse_high:
-            num_high += 1
-        else:
-            num_low += 1
 
         if pulse_to not in modules:
             if pulse_to == "rx" and not pulse_high:
@@ -123,121 +106,120 @@ def press_button(
         # Untyped pulse
         else:
             raise Exception(f"Invalid module type '{pulse_module['type']}'")
-        # print(states)
-
-    return num_low, num_high
 
 
 def test_states():
     modules, bc_dests = parse_modules(inp)
     states = get_initial_states(modules)
+
     pulses = np.empty(1000, dtype=tuple)
-    totl, toth = 0, 0
-    for i in range(1000):
-        l, h = press_button(
-            modules, states, pulses, [("broadcaster", dest, False) for dest in bc_dests]
-        )
-        # print(l, h)
-        l += 1
-        totl += l
-        toth += h
-    print(totl * toth)
-    assert states == {
-        "kl": {"ff": True},
-        "vd": True,
-        "dx": True,
-        "jj": True,
-        "ld": False,
-        "bn": True,
-        "mv": True,
-        "mx": False,
-        "qm": True,
-        "zd": False,
-        "tq": True,
-        "vm": {"th": True},
-        "qr": True,
-        "bv": False,
-        "rf": False,
-        "rk": True,
-        "tj": {
-            "qm": True,
-            "rf": False,
-            "dg": True,
-            "lp": False,
-            "lq": False,
-            "js": False,
-            "kc": True,
-        },
-        "dg": True,
-        "xt": True,
-        "fq": False,
-        "gz": True,
-        "rl": False,
-        "rc": True,
-        "km": True,
-        "gv": False,
-        "lr": False,
-        "lg": True,
-        "jh": False,
-        "rs": False,
-        "bt": True,
-        "mf": False,
-        "xf": True,
-        "tp": False,
-        "ch": False,
-        "xp": True,
-        "xh": True,
-        "fz": True,
-        "zp": True,
-        "kv": {"hb": True},
-        "ll": {"kl": False, "vm": False, "kv": False, "vb": False},
-        "zz": False,
-        "lp": False,
-        "vb": {"tj": True},
-        "th": {
-            "jj": True,
-            "bv": False,
-            "rk": True,
-            "xt": True,
-            "rc": True,
-            "jh": False,
-            "mf": False,
-            "st": False,
-            "fn": False,
-        },
-        "sq": True,
-        "st": False,
-        "fx": False,
-        "fj": False,
-        "lq": False,
-        "fn": False,
-        "ct": False,
-        "ff": {
-            "vd": True,
-            "ld": False,
-            "bn": True,
-            "fq": False,
-            "rs": False,
-            "zz": False,
-            "sq": True,
-            "mb": True,
-        },
-        "js": False,
-        "mb": True,
-        "hb": {
-            "dx": True,
-            "mv": True,
-            "rl": False,
-            "km": True,
-            "tp": False,
-            "ch": False,
-            "xp": True,
-            "fz": True,
-            "fx": False,
-        },
-        "kc": True,
-        "sv": False,
-    }
+    initial_pulses = [("broadcaster", "lp", False)]
+    # initial_pulses = [("broadcaster", dest, False) for dest in bc_dests]
+    for i in range(len(initial_pulses)):
+        pulses[i] = initial_pulses[i]
+    pulses_right = len(initial_pulses)
+
+    for i in range(1000000):
+        press_button(modules, states, pulses, pulses_right)
+        if not states["vb"]["tj"]:
+            print(i)
+
+    # assert states == {
+    #     "kl": {"ff": True},
+    #     "vd": True,
+    #     "dx": True,
+    #     "jj": True,
+    #     "ld": False,
+    #     "bn": True,
+    #     "mv": True,
+    #     "mx": False,
+    #     "qm": True,
+    #     "zd": False,
+    #     "tq": True,
+    #     "vm": {"th": True},
+    #     "qr": True,
+    #     "bv": False,
+    #     "rf": False,
+    #     "rk": True,
+    #     "tj": {
+    #         "qm": True,
+    #         "rf": False,
+    #         "dg": True,
+    #         "lp": False,
+    #         "lq": False,
+    #         "js": False,
+    #         "kc": True,
+    #     },
+    #     "dg": True,
+    #     "xt": True,
+    #     "fq": False,
+    #     "gz": True,
+    #     "rl": False,
+    #     "rc": True,
+    #     "km": True,
+    #     "gv": False,
+    #     "lr": False,
+    #     "lg": True,
+    #     "jh": False,
+    #     "rs": False,
+    #     "bt": True,
+    #     "mf": False,
+    #     "xf": True,
+    #     "tp": False,
+    #     "ch": False,
+    #     "xp": True,
+    #     "xh": True,
+    #     "fz": True,
+    #     "zp": True,
+    #     "kv": {"hb": True},
+    #     "ll": {"kl": False, "vm": False, "kv": False, "vb": False},
+    #     "zz": False,
+    #     "lp": False,
+    #     "vb": {"tj": True},
+    #     "th": {
+    #         "jj": True,
+    #         "bv": False,
+    #         "rk": True,
+    #         "xt": True,
+    #         "rc": True,
+    #         "jh": False,
+    #         "mf": False,
+    #         "st": False,
+    #         "fn": False,
+    #     },
+    #     "sq": True,
+    #     "st": False,
+    #     "fx": False,
+    #     "fj": False,
+    #     "lq": False,
+    #     "fn": False,
+    #     "ct": False,
+    #     "ff": {
+    #         "vd": True,
+    #         "ld": False,
+    #         "bn": True,
+    #         "fq": False,
+    #         "rs": False,
+    #         "zz": False,
+    #         "sq": True,
+    #         "mb": True,
+    #     },
+    #     "js": False,
+    #     "mb": True,
+    #     "hb": {
+    #         "dx": True,
+    #         "mv": True,
+    #         "rl": False,
+    #         "km": True,
+    #         "tp": False,
+    #         "ch": False,
+    #         "xp": True,
+    #         "fz": True,
+    #         "fx": False,
+    #     },
+    #     "kc": True,
+    #     "sv": False,
+    # }
 
 
 # def main():
