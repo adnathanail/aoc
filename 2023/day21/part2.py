@@ -48,29 +48,34 @@ def get_surrounding_squares(coord: Coord) -> tuple[Coord, ...]:
 
 def get_reachable_coords_next_step(
     plot_coords: set[Coord],
-    current_coords: set[MetaCoord],
+    coord_grid_tallies: dict[Coord, set[Coord]],
     grid_height: int,
     grid_width: int,
-) -> set[MetaCoord]:
-    out = set()
-    for coord, grid_coord in current_coords:
+) -> dict[Coord, set[Coord]]:
+    out = {}
+    for coord in coord_grid_tallies:
         for next_coord in get_surrounding_squares(coord):
             if next_coord[0] < 0:
                 next_coord = (next_coord[0] + grid_width, next_coord[1])
-                next_grid_coord = (grid_coord[0] - 1, grid_coord[1])
+                grid_offset = (-1, 0)
             elif next_coord[0] >= grid_width:
                 next_coord = (next_coord[0] - grid_width, next_coord[1])
-                next_grid_coord = (grid_coord[0] + 1, grid_coord[1])
+                grid_offset = (1, 0)
             elif next_coord[1] < 0:
                 next_coord = (next_coord[0], next_coord[1] + grid_height)
-                next_grid_coord = (grid_coord[0], grid_coord[1] - 1)
+                grid_offset = (0, -1)
             elif next_coord[1] >= grid_height:
                 next_coord = (next_coord[0], next_coord[1] - grid_height)
-                next_grid_coord = (grid_coord[0], grid_coord[1] + 1)
+                grid_offset = (0, 1)
             else:
-                next_grid_coord = grid_coord
+                grid_offset = (0, 0)
             if next_coord in plot_coords:
-                out.add((next_coord, next_grid_coord))
+                if next_coord not in out:
+                    out[next_coord] = set()
+                for grid_coord in coord_grid_tallies[coord]:
+                    out[next_coord].add(
+                        (grid_coord[0] + grid_offset[0], grid_coord[1] + grid_offset[1])
+                    )
     return out
 
 
@@ -78,12 +83,12 @@ def main():
     plot_coords, start_coord, grid_height, grid_width = process_input(inp)
     # print(plot_coords)
     # print(start_coord)
-    current_coords: set[MetaCoord] = {(start_coord, (0, 0))}
-    for i in range(100):
-        current_coords = get_reachable_coords_next_step(
-            plot_coords, current_coords, grid_height, grid_width
+    coord_grid_tallies: dict[Coord, set[Coord]] = {start_coord: {(0, 0)}}
+    for i in range(200):
+        coord_grid_tallies = get_reachable_coords_next_step(
+            plot_coords, coord_grid_tallies, grid_height, grid_width
         )
-    print(len(current_coords))
+    print(sum(len(coord_grids) for coord_grids in coord_grid_tallies.values()))
 
 
 if __name__ == "__main__":
