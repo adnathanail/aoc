@@ -15,14 +15,17 @@ inp = """...........
 ..........."""
 
 type Coord = tuple[int, int]
+type MetaCoord = tuple[Coord, Coord]
 
 
-def get_plot_coords_and_start_coord(input_str: str) -> tuple[set[Coord], Coord]:
+def process_input(input_str: str) -> tuple[set[Coord], Coord, int, int]:
     out = set()
     start_coord: Coord | None = None
     rows = input_str.splitlines()
-    for y in range(len(rows)):
-        for x in range(len(rows[y])):
+    grid_height = len(rows)
+    grid_width = len(rows[0])
+    for y in range(grid_height):
+        for x in range(grid_width):
             if rows[y][x] == ".":
                 out.add((x, y))
             elif rows[y][x] == "S":
@@ -31,7 +34,7 @@ def get_plot_coords_and_start_coord(input_str: str) -> tuple[set[Coord], Coord]:
 
     if start_coord is None:
         raise Exception("Couldn't find start coord")
-    return out, start_coord
+    return out, start_coord, grid_height, grid_width
 
 
 def get_surrounding_squares(coord: Coord) -> tuple[Coord, ...]:
@@ -44,23 +47,42 @@ def get_surrounding_squares(coord: Coord) -> tuple[Coord, ...]:
 
 
 def get_reachable_coords_next_step(
-    plot_coords: set[Coord], current_coords: set[Coord]
-) -> set[Coord]:
+    plot_coords: set[Coord],
+    current_coords: set[MetaCoord],
+    grid_height: int,
+    grid_width: int,
+) -> set[MetaCoord]:
     out = set()
-    for curr_coord in current_coords:
-        for next_coord in get_surrounding_squares(curr_coord):
+    for coord, grid_coord in current_coords:
+        for next_coord in get_surrounding_squares(coord):
+            if next_coord[0] < 0:
+                next_coord = (next_coord[0] + grid_width, next_coord[1])
+                next_grid_coord = (grid_coord[0] - 1, grid_coord[1])
+            elif next_coord[0] >= grid_width:
+                next_coord = (next_coord[0] - grid_width, next_coord[1])
+                next_grid_coord = (grid_coord[0] + 1, grid_coord[1])
+            elif next_coord[1] < 0:
+                next_coord = (next_coord[0], next_coord[1] + grid_height)
+                next_grid_coord = (grid_coord[0], grid_coord[1] - 1)
+            elif next_coord[1] >= grid_height:
+                next_coord = (next_coord[0], next_coord[1] - grid_height)
+                next_grid_coord = (grid_coord[0], grid_coord[1] + 1)
+            else:
+                next_grid_coord = grid_coord
             if next_coord in plot_coords:
-                out.add(next_coord)
+                out.add((next_coord, next_grid_coord))
     return out
 
 
 def main():
-    plot_coords, start_coord = get_plot_coords_and_start_coord(inp)
+    plot_coords, start_coord, grid_height, grid_width = process_input(inp)
     # print(plot_coords)
     # print(start_coord)
-    current_coords = {start_coord}
-    for i in range(64):
-        current_coords = get_reachable_coords_next_step(plot_coords, current_coords)
+    current_coords: set[MetaCoord] = {(start_coord, (0, 0))}
+    for i in range(100):
+        current_coords = get_reachable_coords_next_step(
+            plot_coords, current_coords, grid_height, grid_width
+        )
     print(len(current_coords))
 
 
