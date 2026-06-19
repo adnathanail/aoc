@@ -2,6 +2,17 @@ from aocd.models import Puzzle
 
 puzzle = Puzzle(year=2023, day=21)
 inp = puzzle.input_data
+inp = """...........
+.....###.#.
+.###.##..#.
+..#.#...#..
+....#.#....
+.##..S####.
+.##..#...#.
+.......##..
+.##.#.####.
+.##..##.##.
+..........."""
 
 type Coord = tuple[int, int]
 
@@ -43,12 +54,105 @@ def get_reachable_coords_next_step(
     return out
 
 
+ODD_COORDS = {
+    (4, 0),
+    (3, 1),
+    (3, 7),
+    (4, 6),
+    (8, 0),
+    (5, 7),
+    (0, 2),
+    (10, 0),
+    (10, 6),
+    (8, 6),
+    (0, 8),
+    (1, 3),
+    (4, 2),
+    (3, 3),
+    (3, 9),
+    (5, 3),
+    (8, 2),
+    (9, 7),
+    (10, 2),
+    (2, 4),
+    (0, 4),
+    (0, 10),
+    (10, 8),
+    (2, 10),
+    (7, 3),
+    (7, 9),
+    (6, 10),
+    (3, 5),
+    (4, 10),
+    (5, 5),
+    (8, 4),
+    (9, 3),
+    (0, 0),
+    (10, 4),
+    (1, 1),
+    (8, 10),
+    (2, 0),
+    (0, 6),
+    (10, 10),
+    (1, 7),
+    (6, 0),
+    (6, 6),
+}
+EVEN_COORDS = {
+    (3, 4),
+    (4, 9),
+    (5, 4),
+    (3, 10),
+    (5, 10),
+    (0, 5),
+    (10, 3),
+    (1, 0),
+    (10, 9),
+    (7, 4),
+    (7, 10),
+    (3, 0),
+    (4, 5),
+    (5, 0),
+    (3, 6),
+    (9, 4),
+    (9, 10),
+    (0, 7),
+    (10, 5),
+    (0, 1),
+    (2, 1),
+    (2, 7),
+    (7, 0),
+    (6, 7),
+    (7, 6),
+    (4, 1),
+    (4, 7),
+    (3, 8),
+    (9, 0),
+    (8, 1),
+    (5, 8),
+    (0, 3),
+    (0, 9),
+    (10, 1),
+    (10, 7),
+    (1, 4),
+    (1, 10),
+    (7, 2),
+    (6, 3),
+}
+
+
 def main():
     plot_coords, start_coord = get_plot_coords_and_start_coord(inp)
     current_coords = {start_coord}
-    for i in range(64):
+    for i in range(20):
         current_coords = get_reachable_coords_next_step(plot_coords, current_coords)
+        if i % 2:
+            print(i, len(current_coords), plot_coords - current_coords == EVEN_COORDS)
+        else:
+            print(i, len(current_coords), plot_coords - current_coords == ODD_COORDS)
     print(len(current_coords))
+    print(len(plot_coords))
+    # print(plot_coords - current_coords)
 
 
 if __name__ == "__main__":

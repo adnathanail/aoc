@@ -59,6 +59,7 @@ def get_reachable_coords_next_step(
                 next_coord = (next_coord[0] + grid_width, next_coord[1])
                 grid_offset = (-1, 0)
             elif next_coord[0] >= grid_width:
+                continue
                 next_coord = (next_coord[0] - grid_width, next_coord[1])
                 grid_offset = (1, 0)
             elif next_coord[1] < 0:
@@ -83,11 +84,13 @@ def main():
     plot_coords, start_coord, grid_height, grid_width = process_input(inp)
     # print(plot_coords)
     # print(start_coord)
-    coord_grid_tallies: dict[Coord, set[Coord]] = {start_coord: {(0, 0)}}
-    for i in range(200):
+    coord_grid_tallies: dict[Coord, set[Coord]] = {(10, 4): {(0, 0)}}
+    for i in range(5):
         coord_grid_tallies = get_reachable_coords_next_step(
             plot_coords, coord_grid_tallies, grid_height, grid_width
         )
+    for k in coord_grid_tallies:
+        print(k, coord_grid_tallies[k])
     print(sum(len(coord_grids) for coord_grids in coord_grid_tallies.values()))
 
 
