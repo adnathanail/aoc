@@ -1,10 +1,10 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 
 [[package]]
 name = "advent-of-code-data"
-version = "2.1.1"
+version = "2.2.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aocd-example-parser" },
@@ -13,9 +13,9 @@ dependencies = [
     { name = "tzdata", marker = "sys_platform == 'win32'" },
     { name = "urllib3" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/b1/eb/86b60842b4de007be7f409e5e985fc34f4e3635d175a2940aa0010e90dc2/advent_of_code_data-2.1.1.tar.gz", hash = "sha256:28a85126b06e6225baa475ad0cd7880b75812b89fc890b26d81480997f6bdc6f", size = 48699, upload-time = "2025-12-16T07:13:02.837Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/97/bc/eea335f66a55ac2a65221a30ae77f51a7d1a755af72f86fa035b59456820/advent_of_code_data-2.2.1.tar.gz", hash = "sha256:8e1b1139bc38be04496ed0c5e528da7d5b0f5c44b627990547baa242eb000f49", size = 48912, upload-time = "2026-11-30T06:43:29.558Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/87/13/ef6c589dfb35620c7e2ecc8f1129905382213eda2836538263f308e12d1b/advent_of_code_data-2.1.1-py3-none-any.whl", hash = "sha256:6d92045db4f51820cb0337a3d240873ec586cef16525c686f60250ca97711d6f", size = 39871, upload-time = "2025-12-16T07:13:01.498Z" },
+    { url = "https://files.pythonhosted.org/packages/65/51/00c8b102fc9837e5b217b776f8861e91c08e3168a842f32b96c65099f23c/advent_of_code_data-2.2.1-py3-none-any.whl", hash = "sha256:129659992c4befeb3a48095aaacf0bf852be18b1eb5096f5319e353bbde75c5d", size = 39804, upload-time = "2026-11-30T06:43:28.426Z" },
 ]
 
 [[package]]
@@ -33,7 +33,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "advent-of-code-data", specifier = "==2.1.1" },
+    { name = "advent-of-code-data", specifier = "==2.2.1" },
     { name = "networkx", specifier = "==3.6.1" },
     { name = "pillow", specifier = ">=11.0.0" },
     { name = "pydot", specifier = ">=3.0.3" },
@@ -43,11 +43,11 @@ requires-dist = [
 
 [[package]]
 name = "aocd-example-parser"
-version = "2025.12.11"
+version = "2025.12.12"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/f9/ea/f67f4360b9e911e2fc3360aa2e8fb1bd430ab024ef5851b0542b8c6bb2bf/aocd_example_parser-2025.12.11.tar.gz", hash = "sha256:473c68d31a43a171e68d7d51a4de3a55936d6e45529d46fb58574e15beb385ac", size = 14776, upload-time = "2025-12-11T07:27:30.829Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/3a/a0/eba53430b963fd1ad6f1cce5ed051295a24e948a23ab9efb1fa509638109/aocd_example_parser-2025.12.12.tar.gz", hash = "sha256:1ec8c3610e9afcdafe098fbcdb3c64e8dc88e2bbfe39b44f686b7d4b2709ca75", size = 14780, upload-time = "2026-01-19T04:10:10.043Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/0e/9b/d65785ce96052b941e221245dcfe4760fc698b246708c97c6163f898a2c3/aocd_example_parser-2025.12.11-py3-none-any.whl", hash = "sha256:c7c7eb4f85052ea2da60626768c69ac3569aebf68c093ddc96801b8e977307ed", size = 13210, upload-time = "2025-12-11T07:27:29.674Z" },
+    { url = "https://files.pythonhosted.org/packages/6b/ba/b2574b2c709e6f1a51173528466b0285372461d8f0ed13b5a2a530161712/aocd_example_parser-2025.12.12-py3-none-any.whl", hash = "sha256:64b55d9dbb6415f90684f7f00278003b785a52d9369113d81fa41d54430b38ae", size = 13211, upload-time = "2026-01-19T04:10:08.489Z" },
 ]
 
 [[package]]
