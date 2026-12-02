@@ -154,7 +154,8 @@ def highlighted(char: str) -> str:
 
 def render_queue(remaining: str, width: int) -> str:
     """The upcoming waypoints, the current target highlighted, fitted to one line."""
-    room = max(width - len("queue  ") - 2, 1)
+    # Leave room for the "…" shown when the queue doesn't fit
+    room = max(width - len("queue  ") - 1, 1)
     out = f"{DIM}queue{RESET}  "
     for i, c in enumerate(remaining[:room]):
         out += highlighted(c) if i == 0 else f"{fg(rgb(c))}{c}{RESET}"
@@ -233,7 +234,7 @@ def main() -> None:
         for k in range(1, TRAIL_LENGTH + 1):
             trail[(here - k) % loop_len] = 1 - k / (TRAIL_LENGTH + 1) * (1 - BASE_BRIGHTNESS)
 
-        out = [HOME + render_queue(remaining, term.columns), ""]
+        out = [HOME + render_queue(remaining, drawing_w), ""]
         for y in range(grid_h):
             row = ""
             for x in range(grid_w):
