@@ -7,8 +7,9 @@ bright trail behind it.
 
 The loop has to be a multiple of 6 cells long, so the colours line up where it joins back on
 itself. A single Hilbert curve (or its closed cousin, the Moore curve) covers 4^n cells, and 4^n
-is never a multiple of 3, so instead the loop is made of six Hilbert curves, one per block of a
-3 x 2 grid of square blocks, joined end to end in a ring. That gives 6 * 4^n cells.
+is never a multiple of 3, so instead the loop is made of a grid of square blocks, each holding a
+Hilbert curve, joined end to end in a ring. Any grid with a multiple of 6 blocks works, so the
+grid is sized to fill as much of the terminal as possible.
 
 Usage:
     python claude_vis.py [delay] [waypoints]
@@ -41,9 +42,6 @@ ALT_SCREEN_ON = "\x1b[?1049h"
 ALT_SCREEN_OFF = "\x1b[?1049l"
 HOME = "\x1b[H"
 CLEAR_SCREEN = "\x1b[2J"
-
-# Blocks of the 3 x 2 grid, as (column, row), in the order the loop visits them
-BLOCK_RING = [(0, 0), (1, 0), (2, 0), (2, 1), (1, 1), (0, 1)]
 
 # The 8 symmetries of a square of side n, as functions of (x, y)
 SYMMETRIES = [
@@ -88,13 +86,32 @@ def adjacent(a: tuple[int, int], b: tuple[int, int]) -> bool:
     return abs(a[0] - b[0]) + abs(a[1] - b[1]) == 1
 
 
-def build_loop(order: int) -> list[tuple[int, int]]:
-    """A closed loop of cells filling a (3 * 2^order) x (2 * 2^order) grid.
+def block_ring(cols: int, rows: int) -> list[tuple[int, int]]:
+    """A cycle visiting every block of a cols x rows grid once, as (column, row) pairs.
 
-    Each block of the 3 x 2 grid holds a Hilbert curve, rotated or reflected so that it starts
-    next to where the previous block's curve ended. The orientations are found by backtracking.
+    Needs both sides at least 2 and an even number of blocks. With an even number of rows, it
+    runs along the top row, snakes back and forth through the rest of the grid leaving the first
+    column free, then returns up the first column. With an odd number of rows, it does the same
+    on the transposed grid.
+    """
+    if rows % 2:
+        return [(x, y) for y, x in block_ring(rows, cols)]
+    ring = [(x, 0) for x in range(cols)]
+    for y in range(1, rows):
+        xs = range(cols - 1, 0, -1) if y % 2 else range(1, cols)
+        ring += [(x, y) for x in xs]
+    ring += [(0, y) for y in range(rows - 1, 0, -1)]
+    return ring
+
+
+def build_loop(order: int, cols: int, rows: int) -> list[tuple[int, int]]:
+    """A closed loop of cells filling a grid of cols x rows blocks, each 2^order cells square.
+
+    Each block holds a Hilbert curve, rotated or reflected so that it starts next to where the
+    previous block's curve ended. The orientations are found by backtracking.
     """
     n = 2**order
+    ring = block_ring(cols, rows)
     base = [hilbert_point(n, d) for d in range(n * n)]
 
     def block_curve(block: tuple[int, int], sym) -> list[tuple[int, int]]:
@@ -102,10 +119,10 @@ def build_loop(order: int) -> list[tuple[int, int]]:
         return [(bx * n + sx, by * n + sy) for sx, sy in (sym(x, y, n) for x, y in base)]
 
     def search(i: int, loop: list[tuple[int, int]]) -> list[tuple[int, int]] | None:
-        if i == len(BLOCK_RING):
+        if i == len(ring):
             return loop if adjacent(loop[-1], loop[0]) else None
         for sym in SYMMETRIES:
-            curve = block_curve(BLOCK_RING[i], sym)
+            curve = block_curve(ring[i], sym)
             if loop and not adjacent(loop[-1], curve[0]):
                 continue
             found = search(i + 1, loop + curve)
@@ -146,6 +163,36 @@ def render_queue(remaining: str, width: int) -> str:
     return out
 
 
+def choose_layout(columns: int, lines: int) -> tuple[int, int, int, int]:
+    """Pick (block order, cell width, block columns, block rows) for the biggest loop that fits.
+
+    Each cell is drawn as its letter followed by a horizontal link (or gap) to its right
+    neighbour, with a row of vertical links (or gaps) between rows of letters. A cell 4
+    characters wide and 2 rows tall looks about square, since terminal characters are about
+    twice as tall as they are wide; 3 wide is used instead if it fits more cells.
+
+    Blocks of order 2 or more are preferred, since smaller ones don't look much like a Hilbert
+    curve. Lines are kept free for the queue and a blank line above the drawing, and the path
+    length below it.
+    """
+    best = None
+    for order in range(1, 7):
+        n = 2**order
+        for cell_w in (4, 3):
+            max_cols = ((columns - 1) // cell_w + 1) // n
+            max_rows = (lines - 2) // 2 // n
+            for cols in range(2, max_cols + 1):
+                for rows in range(2, max_rows + 1):
+                    if cols * rows % 6:
+                        continue
+                    score = (order >= 2, cols * rows * n * n, cell_w, order)
+                    if best is None or score > best[0]:
+                        best = (score, (order, cell_w, cols, rows))
+    if best is None:
+        sys.exit("Terminal is too small, make it at least 24 columns by 10 lines")
+    return best[1]
+
+
 def main() -> None:
     delay = float(sys.argv[1]) if len(sys.argv) > 1 else 0.03
     if len(sys.argv) > 2:
@@ -156,25 +203,16 @@ def main() -> None:
         inp = Puzzle(year=2026, day=2).input_data
     inp = "".join(c for c in inp if c in PATH)
 
-    # Each cell is drawn as its letter followed by a horizontal link (or gap) to its right
-    # neighbour, with a row of vertical links (or gaps) between rows of letters. A cell 4
-    # characters wide and 2 rows tall looks about square, since terminal characters are about
-    # twice as tall as they are wide. Pick the biggest loop that fits under the queue line,
-    # squashing cells to 3 characters wide if that lets a bigger loop fit.
     term = shutil.get_terminal_size()
-    order, cell_w = 1, 3
-    for o in range(6, 0, -1):
-        fitting = [w for w in (4, 3) if 3 * 2**o * w <= term.columns and 2 * 2 * 2**o <= term.lines - 2]
-        if fitting:
-            order, cell_w = o, fitting[0]
-            break
-
-    loop = build_loop(order)
+    order, cell_w, block_cols, block_rows = choose_layout(term.columns, term.lines)
+    loop = build_loop(order, block_cols, block_rows)
     loop_len = len(loop)
     assert loop_len % 6 == 0
     index_at = {cell: i for i, cell in enumerate(loop)}
-    grid_w = 3 * 2**order
-    grid_h = 2 * 2**order
+    grid_w = block_cols * 2**order
+    grid_h = block_rows * 2**order
+    # Width of the drawing in characters (no link after the last column)
+    drawing_w = (grid_w - 1) * cell_w + 1
 
     def linked(a: tuple[int, int], b: tuple[int, int]) -> bool:
         """Whether cells a and b are next to each other along the loop."""
@@ -211,7 +249,7 @@ def main() -> None:
                 right = (x + 1, y)
                 if linked((x, y), right):
                     row += link("─" * (cell_w - 1), (x, y), right, trail)
-                else:
+                elif x + 1 < grid_w:
                     row += " " * (cell_w - 1)
             out.append(row)
 
@@ -220,8 +258,13 @@ def main() -> None:
                 for x in range(grid_w):
                     below = (x, y + 1)
                     row += link("│", (x, y), below, trail) if linked((x, y), below) else " "
-                    row += " " * (cell_w - 1)
+                    if x + 1 < grid_w:
+                        row += " " * (cell_w - 1)
                 out.append(row)
+
+        # The path length so far, under the bottom right corner of the drawing
+        length = f"path length {BOLD}{pos}{RESET}"
+        out.append(" " * max(drawing_w - len(f"path length {pos}"), 0) + length)
 
         sys.stdout.write("\n".join(out))
         sys.stdout.flush()
