@@ -1,14 +1,19 @@
 """Terminal visualisation of 2026 day 2 part 1.
 
-Draws an endless line of waypoints (roygbvroygbv...), each in its own colour, with a ^
-underneath the current position. The ^ walks forward to the next waypoint of each type
-in the input, the view scrolls along with it, and the waypoints stopped at are marked
-with a dot.
+The endless line of waypoints (roygbvroygbv...) is folded up into a closed loop that fills a
+rectangle, so the walker can keep going around it forever. The queue of upcoming waypoints from
+the input is shown at the top, and the walker's current position is highlighted, with a short
+bright trail behind it.
+
+The loop has to be a multiple of 6 cells long, so the colours line up where it joins back on
+itself. A single Hilbert curve (or its closed cousin, the Moore curve) covers 4^n cells, and 4^n
+is never a multiple of 3, so instead the loop is made of six Hilbert curves, one per block of a
+3 x 2 grid of square blocks, joined end to end in a ring. That gives 6 * 4^n cells.
 
 Usage:
     python claude_vis.py [delay] [waypoints]
 
-    delay      seconds per character moved (default 0.03)
+    delay      seconds per cell moved (default 0.03)
     waypoints  a string of waypoints to use instead of the puzzle input, e.g. "gyrbv"
 """
 
@@ -32,86 +37,113 @@ BOLD = "\x1b[1m"
 DIM = "\x1b[2m"
 HIDE_CURSOR = "\x1b[?25l"
 SHOW_CURSOR = "\x1b[?25h"
-CLEAR_LINE = "\x1b[2K"
+ALT_SCREEN_ON = "\x1b[?1049h"
+ALT_SCREEN_OFF = "\x1b[?1049l"
+HOME = "\x1b[H"
+CLEAR_SCREEN = "\x1b[2J"
 
-# Lines drawn per frame, so the next frame can move the cursor back up over them
-FRAME_HEIGHT = 5
+# Blocks of the 3 x 2 grid, as (column, row), in the order the loop visits them
+BLOCK_RING = [(0, 0), (1, 0), (2, 0), (2, 1), (1, 1), (0, 1)]
+
+# The 8 symmetries of a square of side n, as functions of (x, y)
+SYMMETRIES = [
+    lambda x, y, n: (x, y),
+    lambda x, y, n: (n - 1 - x, y),
+    lambda x, y, n: (x, n - 1 - y),
+    lambda x, y, n: (n - 1 - x, n - 1 - y),
+    lambda x, y, n: (y, x),
+    lambda x, y, n: (n - 1 - y, x),
+    lambda x, y, n: (y, n - 1 - x),
+    lambda x, y, n: (n - 1 - y, n - 1 - x),
+]
+
+# How many cells behind the walker stay bright
+TRAIL_LENGTH = 12
+# Brightness of cells away from the walker's trail
+BASE_BRIGHTNESS = 0.4
 
 
-def fg(char: str) -> str:
+def hilbert_point(n: int, d: int) -> tuple[int, int]:
+    """The d-th cell of a Hilbert curve filling an n x n square (n a power of 2).
+
+    The curve starts at (0, 0) and ends at (n - 1, 0).
+    """
+    x = y = 0
+    s = 1
+    while s < n:
+        rx = 1 & (d // 2)
+        ry = 1 & (d ^ rx)
+        if ry == 0:
+            if rx == 1:
+                x, y = s - 1 - x, s - 1 - y
+            x, y = y, x
+        x += s * rx
+        y += s * ry
+        d //= 4
+        s *= 2
+    return x, y
+
+
+def adjacent(a: tuple[int, int], b: tuple[int, int]) -> bool:
+    return abs(a[0] - b[0]) + abs(a[1] - b[1]) == 1
+
+
+def build_loop(order: int) -> list[tuple[int, int]]:
+    """A closed loop of cells filling a (3 * 2^order) x (2 * 2^order) grid.
+
+    Each block of the 3 x 2 grid holds a Hilbert curve, rotated or reflected so that it starts
+    next to where the previous block's curve ended. The orientations are found by backtracking.
+    """
+    n = 2**order
+    base = [hilbert_point(n, d) for d in range(n * n)]
+
+    def block_curve(block: tuple[int, int], sym) -> list[tuple[int, int]]:
+        bx, by = block
+        return [(bx * n + sx, by * n + sy) for sx, sy in (sym(x, y, n) for x, y in base)]
+
+    def search(i: int, loop: list[tuple[int, int]]) -> list[tuple[int, int]] | None:
+        if i == len(BLOCK_RING):
+            return loop if adjacent(loop[-1], loop[0]) else None
+        for sym in SYMMETRIES:
+            curve = block_curve(BLOCK_RING[i], sym)
+            if loop and not adjacent(loop[-1], curve[0]):
+                continue
+            found = search(i + 1, loop + curve)
+            if found:
+                return found
+        return None
+
+    loop = search(0, [])
+    assert loop is not None
+    return loop
+
+
+def rgb(char: str, brightness: float = 1.0) -> tuple[int, int, int]:
     r, g, b = COLOURS[char]
-    return f"\x1b[38;2;{r};{g};{b}m"
+    return int(r * brightness), int(g * brightness), int(b * brightness)
 
 
-def bg(char: str) -> str:
-    r, g, b = COLOURS[char]
-    return f"\x1b[48;2;{r};{g};{b}m"
+def fg(colour: tuple[int, int, int]) -> str:
+    return "\x1b[38;2;{};{};{}m".format(*colour)
 
 
-def coloured(char: str, extra: str = "") -> str:
-    return f"{extra}{fg(char)}{char}{RESET}"
+def bg(colour: tuple[int, int, int]) -> str:
+    return "\x1b[48;2;{};{};{}m".format(*colour)
 
 
-def draw(
-    pos: int,
-    view_start: int,
-    width: int,
-    stops: set[int],
-    target: str | None,
-    step: int,
-    total: int,
-    path_length: int,
-    remaining: str,
-    first_frame: bool,
-) -> None:
-    out = []
-    if not first_frame:
-        out.append(f"\x1b[{FRAME_HEIGHT}A")
+def highlighted(char: str) -> str:
+    return f"\x1b[30m{bg(rgb(char))}{BOLD}{char}{RESET}"
 
-    # Status line
-    target_str = coloured(target, BOLD) if target else f"{DIM}done{RESET}"
-    status = (
-        f"{BOLD}step{RESET} {step}/{total}   "
-        f"{BOLD}heading for{RESET} {target_str}   "
-        f"{BOLD}path length{RESET} {path_length}"
-    )
-    out.append(CLEAR_LINE + status)
 
-    # Upcoming waypoints from the input, the current target highlighted
-    queue_width = max(width - 8, 1)
-    upcoming = remaining[:queue_width]
-    queue = ""
-    for i, c in enumerate(upcoming):
-        queue += f"\x1b[30m{bg(c)}{BOLD}{c}{RESET}" if i == 0 else coloured(c)
-    if len(remaining) > queue_width:
-        queue += f"{DIM}…{RESET}"
-    out.append(CLEAR_LINE + f"{DIM}queue{RESET}  {queue}")
-
-    out.append(CLEAR_LINE)
-
-    # The waypoint line, with the one under the ^ in bold on its own colour
-    line = ""
-    for p in range(view_start, view_start + width):
-        c = PATH[p % 6]
-        if p == pos:
-            line += f"\x1b[30m{bg(c)}{BOLD}{c}{RESET}"
-        else:
-            line += coloured(c)
-    out.append(CLEAR_LINE + line)
-
-    # The ^ under the current position, and dots under every waypoint stopped at
-    marker = ""
-    for p in range(view_start, view_start + width):
-        if p == pos:
-            marker += f"{BOLD}^{RESET}"
-        elif p in stops:
-            marker += f"{fg(PATH[p % 6])}·{RESET}"
-        else:
-            marker += " "
-    out.append(CLEAR_LINE + marker)
-
-    sys.stdout.write("\n".join(out) + "\n")
-    sys.stdout.flush()
+def render_queue(remaining: str, width: int) -> str:
+    """The upcoming waypoints, the current target highlighted, fitted to one line."""
+    room = max(width - len("queue  ") - 2, 1)
+    out = f"{DIM}queue{RESET}  "
+    for i, c in enumerate(remaining[:room]):
+        out += highlighted(c) if i == 0 else f"{fg(rgb(c))}{c}{RESET}"
+    if len(remaining) > room:
+        out += f"{DIM}…{RESET}"
+    return out
 
 
 def main() -> None:
@@ -124,45 +156,93 @@ def main() -> None:
         inp = Puzzle(year=2026, day=2).input_data
     inp = "".join(c for c in inp if c in PATH)
 
-    width = max(shutil.get_terminal_size().columns, 20)
-    # Scroll the view once the ^ gets this far across, keeping some of the road ahead visible
-    scroll_at = width * 2 // 3
+    # Each cell is drawn 2 characters wide (the letter, then a link to its right neighbour),
+    # which roughly matches the 2:1 height:width of a terminal character. Pick the biggest loop
+    # that fits under the queue line.
+    term = shutil.get_terminal_size()
+    order = 1
+    while 3 * 2 ** (order + 1) * 2 <= term.columns and 2 * 2 ** (order + 1) <= term.lines - 3:
+        order += 1
+
+    loop = build_loop(order)
+    loop_len = len(loop)
+    assert loop_len % 6 == 0
+    index_at = {cell: i for i, cell in enumerate(loop)}
+    grid_w = 3 * 2**order
+    grid_h = 2 * 2**order
+
+    def links_right(x: int, y: int) -> bool:
+        """Whether the cell at (x, y) is joined by the loop to the cell on its right.
+
+        Vertical links aren't drawn; touching rows are enough to follow the path by eye.
+        """
+        if x + 1 >= grid_w:
+            return False
+        return (index_at[(x + 1, y)] - index_at[(x, y)]) % loop_len in (1, loop_len - 1)
+
+    def draw(pos: int, remaining: str) -> None:
+        here = pos % loop_len
+        # Brightness of each cell on the trail, fading out behind the walker
+        trail = {here: 1.0}
+        for k in range(1, TRAIL_LENGTH + 1):
+            trail[(here - k) % loop_len] = 1 - k / (TRAIL_LENGTH + 1) * (1 - BASE_BRIGHTNESS)
+
+        out = [HOME + render_queue(remaining, term.columns), ""]
+        for y in range(grid_h):
+            row = ""
+            for x in range(grid_w):
+                i = index_at[(x, y)]
+                c = PATH[i % 6]
+                if i == here:
+                    row += highlighted(c)
+                elif i in trail:
+                    row += f"{BOLD}{fg(rgb(c, trail[i]))}{c}{RESET}"
+                else:
+                    row += f"{fg(rgb(c, BASE_BRIGHTNESS))}{c}{RESET}"
+
+                if links_right(x, y):
+                    on_trail = i in trail and index_at[(x + 1, y)] in trail
+                    row += f"{fg((200, 200, 200))}─{RESET}" if on_trail else f"{DIM}─{RESET}"
+                else:
+                    row += " "
+            out.append(row)
+
+        sys.stdout.write("\n".join(out))
+        sys.stdout.flush()
 
     pos = 0
-    view_start = 0
     path_length = 0
-    stops: set[int] = set()
-
-    sys.stdout.write(HIDE_CURSOR)
+    finished = False
+    sys.stdout.write(ALT_SCREEN_ON + HIDE_CURSOR + CLEAR_SCREEN)
     try:
-        draw(pos, view_start, width, stops, inp[0] if inp else None, 0, len(inp), 0, inp, True)
+        draw(pos, inp)
         time.sleep(delay * 10)
 
         for step, target in enumerate(inp):
-            # Always move at least one step, so a waypoint of the current type is a full lap away
-            pos += 1
-            path_length += 1
+            # Always move at least one cell, so a waypoint of the current type is a full lap away
             while True:
-                if pos - view_start > scroll_at:
-                    view_start = pos - scroll_at
-                draw(pos, view_start, width, stops, target, step, len(inp), path_length, inp[step:], False)
+                pos += 1
+                path_length += 1
+                draw(pos, inp[step:])
                 time.sleep(delay)
                 if PATH[pos % 6] == target:
                     break
-                pos += 1
-                path_length += 1
-
-            stops.add(pos)
             # Brief pause on arrival
             time.sleep(delay * 3)
 
-        draw(pos, view_start, width, stops, None, len(inp), len(inp), path_length, "", False)
-        print(f"\n{BOLD}Part 1:{RESET} {path_length}")
+        draw(pos, "")
+        finished = True
+        time.sleep(1)
     except KeyboardInterrupt:
-        print(f"\n{DIM}stopped at path length {path_length}{RESET}")
+        pass
     finally:
-        sys.stdout.write(SHOW_CURSOR)
+        sys.stdout.write(SHOW_CURSOR + ALT_SCREEN_OFF)
         sys.stdout.flush()
+
+    if finished:
+        print(f"{BOLD}Part 1:{RESET} {path_length}")
+    else:
+        print(f"{DIM}Stopped at path length {path_length}{RESET}")
 
 
 if __name__ == "__main__":
