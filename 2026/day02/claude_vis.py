@@ -156,13 +156,18 @@ def main() -> None:
         inp = Puzzle(year=2026, day=2).input_data
     inp = "".join(c for c in inp if c in PATH)
 
-    # Each cell is drawn 2 characters wide (the letter, then a link to its right neighbour),
-    # which roughly matches the 2:1 height:width of a terminal character. Pick the biggest loop
-    # that fits under the queue line.
+    # Each cell is drawn as its letter followed by a horizontal link (or gap) to its right
+    # neighbour, with a row of vertical links (or gaps) between rows of letters. A cell 4
+    # characters wide and 2 rows tall looks about square, since terminal characters are about
+    # twice as tall as they are wide. Pick the biggest loop that fits under the queue line,
+    # squashing cells to 3 characters wide if that lets a bigger loop fit.
     term = shutil.get_terminal_size()
-    order = 1
-    while 3 * 2 ** (order + 1) * 2 <= term.columns and 2 * 2 ** (order + 1) <= term.lines - 3:
-        order += 1
+    order, cell_w = 1, 3
+    for o in range(6, 0, -1):
+        fitting = [w for w in (4, 3) if 3 * 2**o * w <= term.columns and 2 * 2 * 2**o <= term.lines - 2]
+        if fitting:
+            order, cell_w = o, fitting[0]
+            break
 
     loop = build_loop(order)
     loop_len = len(loop)
@@ -171,14 +176,17 @@ def main() -> None:
     grid_w = 3 * 2**order
     grid_h = 2 * 2**order
 
-    def links_right(x: int, y: int) -> bool:
-        """Whether the cell at (x, y) is joined by the loop to the cell on its right.
-
-        Vertical links aren't drawn; touching rows are enough to follow the path by eye.
-        """
-        if x + 1 >= grid_w:
+    def linked(a: tuple[int, int], b: tuple[int, int]) -> bool:
+        """Whether cells a and b are next to each other along the loop."""
+        if b not in index_at:
             return False
-        return (index_at[(x + 1, y)] - index_at[(x, y)]) % loop_len in (1, loop_len - 1)
+        return (index_at[b] - index_at[a]) % loop_len in (1, loop_len - 1)
+
+    def link(char: str, a: tuple[int, int], b: tuple[int, int], trail: dict[int, float]) -> str:
+        """A link character between cells a and b, brighter where the walker has just been."""
+        if index_at[a] in trail and index_at[b] in trail:
+            return f"{fg((200, 200, 200))}{char}{RESET}"
+        return f"{DIM}{char}{RESET}"
 
     def draw(pos: int, remaining: str) -> None:
         here = pos % loop_len
@@ -200,12 +208,20 @@ def main() -> None:
                 else:
                     row += f"{fg(rgb(c, BASE_BRIGHTNESS))}{c}{RESET}"
 
-                if links_right(x, y):
-                    on_trail = i in trail and index_at[(x + 1, y)] in trail
-                    row += f"{fg((200, 200, 200))}─{RESET}" if on_trail else f"{DIM}─{RESET}"
+                right = (x + 1, y)
+                if linked((x, y), right):
+                    row += link("─" * (cell_w - 1), (x, y), right, trail)
                 else:
-                    row += " "
+                    row += " " * (cell_w - 1)
             out.append(row)
+
+            if y + 1 < grid_h:
+                row = ""
+                for x in range(grid_w):
+                    below = (x, y + 1)
+                    row += link("│", (x, y), below, trail) if linked((x, y), below) else " "
+                    row += " " * (cell_w - 1)
+                out.append(row)
 
         sys.stdout.write("\n".join(out))
         sys.stdout.flush()
