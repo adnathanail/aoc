@@ -72,18 +72,20 @@ def find_instructions(barcode):
                 return instr
 
 
-
 tot_no_instrs = 0
 for row in inp.splitlines():
     # If there is only one character, that must be the instruction
-    if only_char := get_only_char(row):
+    only_char = get_only_char(row)
+    if only_char is None:
+        instrs = "r"
+    elif only_char is not False:
         instrs = only_char
     else:
         # Otherwise, brute-force all the perms
         instrs = find_instructions(row)
 
     # Check the instructions work
-    if not try_instrs(row, instrs):
+    if try_instrs(row, instrs):
         # Count the num of chars
         tot_no_instrs += len(instrs)
     else:
