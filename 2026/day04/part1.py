@@ -5,6 +5,10 @@ inp = puzzle.input_data
 
 
 def try_instrs(barcode, instrs):
+    """
+    Given a barcode and some instructions,
+        returns whether the instructions correctly print the barcode
+    """
     for i in range(len(barcode)):
         if barcode[i] != "?" and barcode[i] != instrs[i % len(instrs)]:
             return False
@@ -12,6 +16,12 @@ def try_instrs(barcode, instrs):
 
 
 def get_only_char(barcode):
+    """
+    Given a barcode,
+        if there is only one specific char (i.e. non-? char), returns it
+        if there is more than one, returns False
+        if there are no specific chars(i.e. all ?), returns None
+    """
     only_char = None
     for char in barcode:
         if char != "?":
@@ -22,6 +32,10 @@ def get_only_char(barcode):
 
 
 def permute_instructions(partial_barcode, possible_chars):
+    """
+    Given a barcode, and all the possible characters in the barcode,
+        returns all the possible combinations of barcodes it could be
+    """
     first, rest = partial_barcode[0], partial_barcode[1:]
     if first == "?":
         possible_firsts = possible_chars
@@ -38,37 +52,41 @@ def permute_instructions(partial_barcode, possible_chars):
     return out
 
 
-# print(permute_instructions("??rvi"))
-
-
 def find_possible_instructions(barcode):
+    """
+    Given a barcode, slices it in increasing length, and returns all the possible
+        combinations of that barcode, replacing ? with the possible chars
+    """
     for i in range(1, len(barcode) + 1):
         yield permute_instructions(barcode[:i], list(set(list(barcode)) - {"?"}))
 
+
 def find_instructions(barcode):
+    """
+    Given a barcode, goes through all the possible instructions,
+        and finds the one which works
+    """
     for instrs in find_possible_instructions(barcode):
         for instr in instrs:
             if try_instrs(barcode, instr):
                 return instr
 
 
-# print(find_instructions("yg??gor"))
-# print(find_instructions("??bg?v??"))
-# print(try_instrs("o??v???y", "ovyvo"))
-
 
 tot_no_instrs = 0
 for row in inp.splitlines():
-    # print(row)
-    instrs = "x"
+    # If there is only one character, that must be the instruction
     if only_char := get_only_char(row):
         instrs = only_char
     else:
+        # Otherwise, brute-force all the perms
         instrs = find_instructions(row)
-    # print(instrs)
+
+    # Check the instructions work
     if not try_instrs(row, instrs):
+        # Count the num of chars
+        tot_no_instrs += len(instrs)
+    else:
         print(row, instrs, try_instrs(row, instrs))
-        break
-    tot_no_instrs += len(instrs)
 
 print(tot_no_instrs)
