@@ -12,14 +12,18 @@ for y in range(len(grid)):
         if grid[y][x] == "#":
             trees.append((x, y))
 
+
 def sub_tuple(tup_a, tup_b):
-    return ((tup_a[0] - tup_b[0], tup_a[1] - tup_b[1]))
+    return (tup_a[0] - tup_b[0], tup_a[1] - tup_b[1])
+
 
 def rotate_tuple(tup):
     return (-tup[1], tup[0])
 
+
 def add_tuple(tup_a, tup_b):
-    return ((tup_a[0] + tup_b[0], tup_a[1] + tup_b[1]))
+    return (tup_a[0] + tup_b[0], tup_a[1] + tup_b[1])
+
 
 num_squares = 0
 for i in range(len(trees)):

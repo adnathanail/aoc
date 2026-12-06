@@ -10,7 +10,7 @@ for idd in ids:
         id_tally[idd] = 0
     id_tally[idd] += 1
 
-ids_inc_freq = sorted(id_tally.keys(), key=lambda x : id_tally[x])
+ids_inc_freq = sorted(id_tally.keys(), key=lambda x: id_tally[x])
 
 print("Part 1:")
 print(ids_inc_freq[-1] * ids_inc_freq[-2] * ids_inc_freq[-3])
