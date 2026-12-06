@@ -3,46 +3,51 @@ from aocd.models import Puzzle
 puzzle = Puzzle(year=2026, day=5)
 inp = puzzle.input_data
 
-def append(A):
-    return lambda curr : curr * 10 + A
 
-but = append(3)
-print(but(0))
-print(but(3))
+def append(A):
+    return lambda curr: curr * 10 + A
+
 
 def mult(A):
-    return lambda curr : curr * A
+    return lambda curr: curr * A
 
-but = mult(11)
-print(but(0))
-print(but(123))
 
 def div(A):
-    return lambda curr : curr // A
+    return lambda curr: curr // A
 
-but = div(7)
-print(but(118))
-print(but(16))
 
-def repl(A, B):
-    A, B = str(A), str(B)
-    return lambda curr : int(str(curr).replace(A, B))
+def rpl(A, B):
+    return lambda curr: int(str(curr).replace(A, B))
 
-but = repl(1, 8)
-print(but(101))
-but = repl(0, 8)
-print(but(0))
 
 def octt():
-    return lambda curr : int(oct(curr)[2:])
+    return lambda curr: int(oct(curr)[2:])
 
-but = octt()
-print(but(123))
-print(but(173))
 
 def bksp():
-    return lambda curr : curr // 10
+    return lambda curr: curr // 10
 
-but = bksp()
-print(but(26))
-print(but(2))
+
+buts = []
+for bs in inp[1:-1].split("] ["):
+    if bs == "bksp":
+        buts.append(bksp())
+    elif bs == "oct":
+        buts.append(octt())
+    elif "->" in bs:
+        a, b = bs.split("->")
+        buts.append(rpl(a, b))
+    elif bs[0] == "/":
+        buts.append(div(int(bs[1:])))
+    elif bs[0] == "*":
+        buts.append(mult(int(bs[1:])))
+    else:
+        buts.append(append(int(bs)))
+
+nums = set()
+for i in range(len(buts)):
+    for j in range(len(buts)):
+        for k in range(len(buts)):
+            nums.add(buts[k](buts[j](buts[i](0))))
+
+print(sum(nums))
