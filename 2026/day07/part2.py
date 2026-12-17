@@ -35,13 +35,17 @@ for location in labels_by_location:
         locations_by_label[label] = list(combined_locations)
 
 def get_location(lab):
-    print(lab)
+    # print(lab)
+    if lab not in locations_by_label:
+        return None
     for location in locations_by_label[lab]:
-        print(location)
+        print(lab, "   ==   ", location)
         if location.startswith("between"):
             from_lab, to_lab = location[8:].split(" and ")
             from_loc = get_location(from_lab)
             to_loc = get_location(to_lab)
+            if from_loc is None or to_loc is None:
+                continue
             return ((from_loc[0] + to_loc[0])/2, (from_loc[1] + to_loc[1])/2)
         elif location.startswith("at"):
             x_str, y_str = location[3:].split(",")
@@ -51,7 +55,9 @@ def get_location(lab):
             delta_x_str, delta_y_str = delta_str.split(",")
             delta = (int(delta_x_str), int(delta_y_str))
             delt_loc = get_location(delt_lab)
+            if delt_loc is None:
+                continue
             return (delta[0] + delt_loc[0], delta[1] + delt_loc[1])
 
-print(locations_by_label["X"])
+# print(locations_by_label["X"])
 print(get_location("X"))
