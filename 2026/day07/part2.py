@@ -25,25 +25,25 @@ for location in labels_by_location:
         print("ERROR", location, labels_by_location[location])
         break
 
-    # If we have multiple labels for the same location
-    # Combine all the locations into a set
-    combined_locations = set()
-    for label in labels_by_location[location]:
-        combined_locations = combined_locations.union(locations_by_label[label])
-    # Give all the locations to all of the labels
-    for label in labels_by_location[location]:
-        locations_by_label[label] = list(combined_locations)
+    # Add links in each direction to the two labels at the same location
+    first, second = labels_by_location[location]
+    locations_by_label[first].append(f"0,0 from {second}")
+    locations_by_label[second].append(f"0,0 from {first}")
 
-def get_location(lab):
-    # print(lab)
+def get_location(lab, visited=()):
+    # Label has no location
     if lab not in locations_by_label:
         return None
+    # Label already visited in this branch of the exploration
+    if lab in visited:
+        return None
+    # Go through each location string for this label
     for location in locations_by_label[lab]:
         print(lab, "   ==   ", location)
         if location.startswith("between"):
             from_lab, to_lab = location[8:].split(" and ")
-            from_loc = get_location(from_lab)
-            to_loc = get_location(to_lab)
+            from_loc = get_location(from_lab, visited + (lab, ))
+            to_loc = get_location(to_lab, visited + (lab, ))
             if from_loc is None or to_loc is None:
                 continue
             return ((from_loc[0] + to_loc[0])/2, (from_loc[1] + to_loc[1])/2)
@@ -54,10 +54,11 @@ def get_location(lab):
             delta_str, delt_lab = location.split(" from ")
             delta_x_str, delta_y_str = delta_str.split(",")
             delta = (int(delta_x_str), int(delta_y_str))
-            delt_loc = get_location(delt_lab)
+            delt_loc = get_location(delt_lab, visited + (lab, ))
             if delt_loc is None:
                 continue
             return (delta[0] + delt_loc[0], delta[1] + delt_loc[1])
 
-# print(locations_by_label["X"])
+print(locations_by_label["X"])
+# print(locations_by_label["RQV"])
 print(get_location("X"))
