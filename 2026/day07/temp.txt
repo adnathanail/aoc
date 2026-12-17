@@ -1,0 +1,24 @@
+X is between JSVPTW and SSWTFD
+RQV is between JSVPTW and SSWTFD
+RQV is -21,-4 from WS
+BT is -21,-4 from WS
+BT is between FH and GRBJMN
+QD is between FH and GRBJMN
+QMRH is +181,-27 from QD
+
+QMRH is +181,-27 from DQMH
+    DQMH is -188,+16 from BR
+        CTSSJ is between BR and PQFDS
+            PQFDS is -12,-96 from DRGTPN
+                HWRKGN is -12,-96 from DRGTPN
+                    DNSJ is between HWRKGN and FV
+            CTSSJ is between MFRW and TJRP
+                GFKJ is -38,+270 from MFRW
+                    GFKJ is between DQH and S
+                        NP is between DQH and QNPG
+                        S
+                TJRP
+                    TJRP is -254,+39 from VHNR
+
+
+QMRH is +287,+29 from PPKVCD

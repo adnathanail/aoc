@@ -30,6 +30,25 @@ for location in labels_by_location:
     locations_by_label[first].append(f"0,0 from {second}")
     locations_by_label[second].append(f"0,0 from {first}")
 
+
+def parse_location_with_from(loc_from):
+    delta_str, delt_lab = loc_from.split(" from ")
+    delta_x_str, delta_y_str = delta_str.split(",")
+    return ((int(delta_x_str), int(delta_y_str)), delt_lab)
+
+
+for row in inp.splitlines():
+    label, location = row.split(" is ")
+    if "from" in location:
+        loc_delta, loc_lab = parse_location_with_from(location)
+        inv_delta = (-loc_delta[0], -loc_delta[1])
+        inv_delta_str = f"{"+" if inv_delta[0] > 0 else ""}{inv_delta[0]},{"+" if inv_delta[1] > 0 else ""}{inv_delta[1]}"
+        # print(label, location, parse_location_with_from(location))
+        # print(f"{loc_lab} is {inv_delta_str} from {label}")
+        if loc_lab not in locations_by_label:
+            locations_by_label[loc_lab] = []
+        locations_by_label[loc_lab].append(f"{inv_delta_str} from {label}")
+
 def get_location(lab, visited=()):
     # Label has no location
     if lab not in locations_by_label:
@@ -51,14 +70,12 @@ def get_location(lab, visited=()):
             x_str, y_str = location[3:].split(",")
             return (int(x_str), int(y_str))
         else:
-            delta_str, delt_lab = location.split(" from ")
-            delta_x_str, delta_y_str = delta_str.split(",")
-            delta = (int(delta_x_str), int(delta_y_str))
+            delta, delt_lab = parse_location_with_from(location)
             delt_loc = get_location(delt_lab, visited + (lab, ))
             if delt_loc is None:
                 continue
             return (delta[0] + delt_loc[0], delta[1] + delt_loc[1])
 
-print(locations_by_label["X"])
-# print(locations_by_label["RQV"])
+# print(locations_by_label["X"])
+# # print(locations_by_label["RQV"])
 print(get_location("X"))
