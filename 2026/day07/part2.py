@@ -10,7 +10,7 @@ for row in inp.splitlines():
     if label not in locations_by_label:
         locations_by_label[label] = []
     locations_by_label[label].append(location)
-    
+
     if location not in labels_by_location:
         labels_by_location[location] = []
     labels_by_location[location].append(label)
@@ -49,6 +49,7 @@ for row in inp.splitlines():
             locations_by_label[loc_lab] = []
         locations_by_label[loc_lab].append(f"{inv_delta_str} from {label}")
 
+
 def get_location(lab, visited=()):
     # Label has no location
     if lab not in locations_by_label:
@@ -61,20 +62,21 @@ def get_location(lab, visited=()):
         print(lab, "   ==   ", location)
         if location.startswith("between"):
             from_lab, to_lab = location[8:].split(" and ")
-            from_loc = get_location(from_lab, visited + (lab, ))
-            to_loc = get_location(to_lab, visited + (lab, ))
+            from_loc = get_location(from_lab, visited + (lab,))
+            to_loc = get_location(to_lab, visited + (lab,))
             if from_loc is None or to_loc is None:
                 continue
-            return ((from_loc[0] + to_loc[0])/2, (from_loc[1] + to_loc[1])/2)
+            return ((from_loc[0] + to_loc[0]) / 2, (from_loc[1] + to_loc[1]) / 2)
         elif location.startswith("at"):
             x_str, y_str = location[3:].split(",")
             return (int(x_str), int(y_str))
         else:
             delta, delt_lab = parse_location_with_from(location)
-            delt_loc = get_location(delt_lab, visited + (lab, ))
+            delt_loc = get_location(delt_lab, visited + (lab,))
             if delt_loc is None:
                 continue
             return (delta[0] + delt_loc[0], delta[1] + delt_loc[1])
+
 
 # print(locations_by_label["X"])
 # # print(locations_by_label["RQV"])
