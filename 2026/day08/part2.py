@@ -49,8 +49,12 @@ def reflect_index(i):
     return rev_index_for_i + step_no
 
 
-# Find the reflected indices for each character in the password
-char_indexes = [reflect_index(x) for x in range(start - 1, start + length - 1)]
+# Keep reflecting the password indices until they are small enough to calculate easily
+char_indexes = range(start - 1, start + length - 1)
+while max(char_indexes) > 100:
+    char_indexes = [reflect_index(x) for x in char_indexes]
+    print(char_indexes)
+
 # Find the largest index required to generate up to in order to find every character
 largest_index = max(char_indexes)
 
